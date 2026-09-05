@@ -1,33 +1,50 @@
-# Baseline Results
 
-Dataset size: 100 labeled examples  
-Test split size: 15 examples  
-Baseline model: Groq / llama-3.3-70b-versatile  
-Prompt type: zero-shot classification with label definitions  
+### 2. Replace `docs/results.md`
 
-## Overall Accuracy
+```markdown
+# Experiment Results
 
-Baseline accuracy: 0.533
+## Setup
 
-The baseline produced parseable outputs for all 15 test examples.
+- Dataset: 100 manually labeled comments
+- Split: 70 training / 15 validation / 15 testing
+- Fine-tuned model: `distilbert-base-uncased`
+- Epochs: 3
+- Learning rate: `2e-5`
+- Batch size: 16
+- Original warmup steps: 50
 
-## Per-Class Results
+## Model comparison
+
+| Model | Test examples | Accuracy |
+|---|---:|---:|
+| Zero-shot Groq baseline | 15 | 0.533 |
+| Fine-tuned DistilBERT | 15 | 0.267 |
+
+## Fine-tuned per-class results
 
 | Label | Precision | Recall | F1 | Support |
 |---|---:|---:|---:|---:|
-| definition_challenge | 0.75 | 0.75 | 0.75 | 4 |
-| evidence_scope_challenge | 0.00 | 0.00 | 0.00 | 4 |
-| causal_reframe | 0.50 | 1.00 | 0.67 | 3 |
-| practical_consequence | 0.50 | 0.50 | 0.50 | 4 |
+| `definition_challenge` | 0.00 | 0.00 | 0.00 | 4 |
+| `evidence_scope_challenge` | 0.00 | 0.00 | 0.00 | 4 |
+| `causal_reframe` | 0.00 | 0.00 | 0.00 | 3 |
+| `practical_consequence` | 0.31 | 1.00 | 0.47 | 4 |
 
-## Baseline Reflection
+## Confusion matrix
 
-The zero-shot baseline reached 53.3% accuracy on the 15-example test set. Because this prototype dataset only has 100 total examples, the test set is small, so these numbers are unstable. However, the results still show useful patterns.
+Rows are true labels; columns are predicted labels.
 
-The strongest baseline performance was on `definition_challenge`, where the model achieved 0.75 F1. This suggests that definition-based disputes are relatively easy for a general model to recognize because they often include explicit signals like “you are defining this wrong,” “that is not what this means,” or “you are conflating two things.”
+| True label | Definition | Evidence/scope | Causal reframe | Practical consequence |
+|---|---:|---:|---:|---:|
+| Definition | 0 | 0 | 0 | 4 |
+| Evidence/scope | 0 | 0 | 2 | 2 |
+| Causal reframe | 0 | 0 | 0 | 3 |
+| Practical consequence | 0 | 0 | 0 | 4 |
 
-The weakest class was `evidence_scope_challenge`, where the baseline got 0.00 F1. It did not correctly identify any of the four evidence/scope examples. My hypothesis is that the model confused evidence/scope challenges with nearby labels because comments that challenge evidence often also sound like they are challenging the OP’s framing or offering an alternate explanation.
+The model predicted `practical_consequence` for 13 of 15 examples. This is class collapse, not successful learning.
 
-The model did well on recall for `causal_reframe`, but only had 0.50 precision. This suggests it may be over-predicting `causal_reframe`, possibly labeling comments as causal reframes whenever they introduce another factor, even when the main argumentative move is actually about evidence, scope, or practical consequences.
+## Interpretation
 
-I expect fine-tuning to help because the model will train directly on my annotation rules and examples. The main improvement I am looking for is better separation between `evidence_scope_challenge`, `causal_reframe`, and `practical_consequence`.
+The experiment shows that task-specific fine-tuning is not inherently superior to zero-shot classification. The training set was small, the labels overlapped semantically, and 50 warmup steps were excessive relative to the total number of updates.
+
+The dataset and training configuration did not provide enough signal to establish that capability.
