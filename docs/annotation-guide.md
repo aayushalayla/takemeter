@@ -1,170 +1,255 @@
 # TakeMeter Planning
 
-## Community
+# Purpose
+Takemeter identifies which point of a viewpoint an initial counterargument attempts to challenge.
 
-I chose r/changemyview, a subreddit where users post views they are open to having challenged. I am using top-level comments rather than original posts because the comments contain the argumentative moves I want the classifier to learn: rebutting, challenging, clarifying, reframing, or testing the OP’s assumptions.
+- Can people and models identify these challenge types?
+- Are any challenge types associated with a counterargument eventually changing the original poster's view?
 
-This community is a good fit for classification because the discourse is text-heavy, argumentative, and varied in how directly comments engage with the original view. Many comments do more than simply agree or disagree. They challenge definitions, evidence, causes, and real-world consequences. That makes r/changemyview useful for a classifier that tries to identify the structure of an argument rather than the topic of the argument.
+# Annotation Unit
 
-## Label Taxonomy
+- Annotate only the initial counterargument shown in `argument_text`
+Use `view_title` and `view_text` to understand the position being challenged.
+- Each item was sampled without showing whether its discussion path earned a delta.
+Annotators must refrain from searching from the original comment or the outcome of discourse.
 
-The classifier uses four labels. Each label describes the main argumentative move in the comment, not whether the comment is persuasive, correct, civil, or well-written.
+# Required Values
 
-### `definition_challenge`
+For every challenge field,
+`1` when one or multiple challenges is present
+`0` when challenge is absent
 
-A comment that argues the OP is using a key term, category, or distinction incorrectly.
+For `confidence`,
+- `high`
+- `medium`
+- `low` - When confidence is low, notes are required to explain the difficulty of classification.
 
-This label applies when the commenter’s main challenge is that the OP has misunderstood what something means or how it should be classified. The comment focuses on definitions, boundaries of meaning, semantic distinctions, or conceptual categories.
+# Core Labels
 
-Example pattern: “You’re treating accent and fluency as the same thing, but they are different.”
+`definition_challenge`
+The counterargument disputes how a term, category, concept, or distinction has been defined or applied in reasoning.
 
-Example from dataset: In the “No war but class war” thread, a commenter argued that “no war” refers to actual military war, not culture war. I labeled this `definition_challenge` because the comment was correcting the meaning of the slogan.
+This label should be used when the argument:
+- offers a competing definition
+- identifies a category mistake
+- claims that two things have been incorrectly grouped together
+-  draws a distinction that changes the original claim
 
-Additional example from dataset: In the assisted-suicide thread, a commenter questioned what makes assisted dying a “right” and whether Belgium’s criteria about external factors are coherent. I labeled this `definition_challenge` because the comment challenges the OP’s conceptual framing of “right” and the boundaries of the category.
+This label should not be used just because the counterargument uses different words. There must be something different about the meaning of the term/concept.
+
+Example:
+    View: Public criticism is censorship.
+    Counterargument: Censorship involves suppressing someone’s ability to speak; criticism responds to speech without preventing it.
+    Reasoning: The counterargument creates a distinction between  "criticism" and "censorship" in order to dispute the original view.
 
 ### `evidence_scope_challenge`
+The counterargument disputes the accuracy, representativeness, quality, or scope of the evidence supporting the view.
 
-A comment that argues the OP’s evidence, sample, comparison, or generalization is too weak, narrow, broad, or unrepresentative to support the conclusion.
+This label should be used when the argument:
+- corrects a factual claim.
+- requests evidence for an empirical assertion.
+- challenges the reliability of a source.
+- provides relevant counterevidence.
+- argues that the view generalizes beyond the claim the evidence supports.
 
-This label applies when the commenter does not necessarily reject the topic itself, but challenges whether the OP has enough evidence to make the claim. These comments often point out anecdotal reasoning, overgeneralization, mismatched comparisons, missing data, or counterexamples.
+When category dispute includes the presentation of new or dispute of old evidence, it should be labeled as `evidence_scope_challenge`.
 
-Example pattern: “You’re judging an entire generation based on a few TikToks and comment sections.”
+Do not use when stated evidence may be true but the conclusion does not follow directly from it. That is an inference_challenge.
 
-Example from dataset: In the AI data center water-use thread, a commenter argued that national water-use statistics miss the local impact of data centers in drought-prone areas. I labeled this `evidence_scope_challenge` because the issue was the scale and scope of OP’s evidence.
-
-Additional example from dataset: In the osteopathic doctors thread, a commenter argued that OP had not shown broad evidence that DOs use “phony marketing,” and that the brochures OP saw may have been educational rather than deceptive. I labeled this `evidence_scope_challenge` because the comment challenges whether OP’s examples are enough to support the larger claim.
+Example:
+    View: Remote work always reduces productivity because it failed at my office.
+    Counterargument: One office is not representative, especially when the company changed managers during the same period.
+    Reasoning: Directly challenges the validity of general claim based from narrow evidence scope.
 
 ### `causal_reframe`
+The counterargument disputes a proposed cause or offers a materially different explanation for an existing event, condition, or pattern.
 
-A comment that accepts the phenomenon the OP describes but offers a different explanation for why it happens.
+Use this label when the argument:
 
-This label applies when the commenter agrees that something may be occurring, but disputes the OP’s explanation. The comment shifts the cause from one factor to another.
+- Claims that correlation has been mistaken for causation.
+- Proposes an alternative cause.
+- Identifies reverse causation.
+- Argues that several causes were reduced to one.
+- Reframes why an observed outcome occurred.
 
-Example pattern: “The issue is not Gen Z self-victimization; it is social media platforms shaping behavior.”
+Do not use it merely because the argument predicts what a proposed action would cause. That is usually a `practical_consequence`. Here, the focus should be on the cause.
 
-Example from dataset: In the children/tablets thread, a commenter argued that parents often rely on tablets because they are exhausted by economic pressure and lack of support. I labeled this `causal_reframe` because the comment explains the cause differently rather than mainly criticizing the behavior itself.
+Example:
 
-Additional example from dataset: In the psychedelic-experience thread, a commenter argued that psychedelics are valuable because they temporarily change cognition, neuroplasticity, compassion, and perspective, not because they reveal literal divine truth. I labeled this `causal_reframe` because the comment accepts that psychedelic experiences can be meaningful but explains their value through brain states and perspective shifts.
+View: Crime increased because the city changed its bail policy.
+Counterargument: The increase began before the policy changed and more closely tracked unemployment.
+Reasoning: Shifts the cause of an event.
 
-### `practical_consequence`
+#### `practical_consequence`
+The counterargument challenges a view by identifying problems with feasibility, implementation, incentives, trade-offs, side effects, or likely real-world results.
 
-A comment that challenges the OP’s view by explaining what would likely happen if the OP’s idea, rule, or proposal were applied in practice.
+Use this label when the argument:
 
-This label applies when the commenter focuses on implementation, side effects, tradeoffs, incentives, or real-world consequences. These comments often show that the OP’s proposal may create new problems even if the intention is understandable.
+- Explains why a proposal would be difficult to implement.
+- Identifies unintended consequences.
+- Describes incentives the view overlooks.
+- Shows how a rule would operate differently in practice.
+- Argues that the costs or trade-offs undermine the proposal.
 
-Example pattern: “If ice cream shops charged first, they would have more refund problems, customer complaints, and wasted orders.”
+Do not use it solely because the writer morally condemns an outcome. That is a normative_premise_challenge.
 
-Example from dataset: In the assisted-suicide thread, one commenter argued that “a right to die can become a duty to die.” I labeled this `practical_consequence` because the comment focuses on what could happen if the right were implemented in practice.
+Example:
 
-Additional example from dataset: In the stove-timer thread, a commenter argued that mandatory timers could create a false sense of safety and make people more likely to walk away from active burners. I labeled this `practical_consequence` because the comment focuses on the real-world side effects of implementing OP’s proposed rule.
+View: Cities should immediately ban all private cars.
+Counterargument: Without reliable late-night transit, many hospital and service workers would be unable to reach work.
+Reasoning: widens the effects of an action by introducing necessary consequences of such an action/ view.
 
-## Hard Edge Cases
+### `normative_premise_challenge`
+The counterargument disputes an explicit or implicit judgment about what is good, fair, permissible, obligatory, deserved, or worth prioritizing.
 
-Some comments were difficult to label because they used more than one argumentative move at once. I resolved these by choosing the label that best described the comment’s main challenge to the OP.
+Use this label when the argument:
 
-### 1. `definition_challenge` vs. `causal_reframe`
+- Rejects the moral principle underlying the view.
+- Disputes which rights or values should take priority.
+- Challenges a claim about fairness, duty, harm, or desert.
+- Exposes an unstated value judgment necessary for the conclusion.
 
-One difficult example came from the “No war but class war” thread. The commenter argued that OP was misunderstanding the slogan because “no war” usually refers to actual military war, not culture war.
+Do not use it for practical objections that accept the goal but dispute whether the proposal will work.
 
-Possible labels:
+Example:
 
-- `definition_challenge`
-- `causal_reframe`
+View: Universities should prioritize applicants whose families donate because those families contribute more.
+Counterargument: Greater ability to pay does not create a greater entitlement to education.
+Reasoning: Reframes the accepted moral judgement.
 
-Final label: `definition_challenge`
+`inference_challenge`
 
-I chose `definition_challenge` because the commenter’s main move was to correct the OP’s interpretation of a phrase. The comment was not mainly explaining a different cause of the issue; it was saying OP had misunderstood what the slogan means.
+The counterargument claims that the conclusion does not follow from the premises, even if those premises are accepted temporarily.
 
-### 2. `causal_reframe` vs. `practical_consequence`
+Use this label when the argument:
 
-One difficult example came from the children/tablets thread. The commenter argued that parents often rely on tablets because they are exhausted by economic pressure and lack of support.
+- Identifies a non sequitur.
+- Exposes an internal contradiction.
+- Identifies a false dilemma.
+- Shows that an unstated premise is required.
+- Demonstrates that the same reasoning would produce an unacceptable or inconsistent conclusion.
 
-Possible labels:
+If the missing premise is specifically causal or normative, assign both applicable labels when both challenges are explicit.
 
-- `causal_reframe`
-- `practical_consequence`
+Example:
 
-Final label: `causal_reframe`
+View: No study has proved that the substance is completely safe, so it must be dangerous.
+Counterargument: Failure to prove complete safety does not establish that something is dangerous.
+Reasoning: Exposes the inconsistent conclusion emerging from the lack of a premise.
 
-I chose `causal_reframe` because the comment was mainly explaining why the behavior happens. It was not primarily predicting the consequences of a proposed rule or policy. The commenter shifted the cause from “bad parenting” or “lack of community effort” to economic exhaustion and caregiver limits.
+## Coverage labels
 
-### 3. `evidence_scope_challenge` vs. `definition_challenge`
+### `other_challenge`
 
-One difficult example came from the AI data center water-use thread. The commenter argued that OP’s national water-use statistics missed the local impact of data centers in drought-prone areas.
+Use `1` when the counterargument makes a substantive challenge whose central target is not captured by the six core labels.
 
-Possible labels:
+This may include attacks on personal motivation or identity that do not amount to an evidence-source objection.
 
-- `evidence_scope_challenge`
-- `definition_challenge`
+`other_challenge` may coexist with a core label when the comment contains separate covered and uncovered challenges. Explain the uncovered challenge in `notes`.
 
-Final label: `evidence_scope_challenge`
+Do not select this label merely because classification is difficult.
 
-I chose `evidence_scope_challenge` because the comment was not redefining water use. It was challenging the scale and scope of OP’s evidence. The main point was that national averages can hide serious local consequences.
+### `no_substantive_challenge`
 
-### 4. `practical_consequence` vs. `definition_challenge`
+Use `1` when the comment does not meaningfully challenge the viewpoint.
 
-One difficult example came from the assisted-suicide thread. The commenter argued that “a right to die can become a duty to die.”
+This includes:
 
-Possible labels:
+- Agreement without qualification.
+- Acknowledgment without an argument.
+- An unrelated anecdote.
+- A clarification request that does not challenge an assumption.
+- Text too incomplete to contain an identifiable challenge.
 
-- `practical_consequence`
-- `definition_challenge`
+When `no_substantive_challenge` is `1`, every other challenge label must be `0`.
 
-Final label: `practical_consequence`
+## Confidence
 
-I chose `practical_consequence` because the comment focused on what could happen if assisted dying were implemented broadly. The main concern was that vulnerable people might feel pressure to die to avoid burdening their families.
+### `high`
 
-## Data Collection Plan
+The challenged component is explicit and the classification is straightforward.
 
-I collected public top-level comments from r/changemyview threads. I focused on comments that directly challenged the OP’s view rather than comments that were only jokes, agreement, deleted/removed text, AutoModerator posts, DeltaBot posts, or context-dependent nested replies.
+### `medium`
 
-Each row in the dataset contains:
+The challenge is identifiable, but another reasonable annotator might select an adjacent category or disagree about a secondary label.
 
-- `text`: the exact Reddit comment text
-- `label`: one of the four label categories
-- `notes`: a short explanation of why the label was chosen
-- `cmv_title`: the title of the r/changemyview thread
-- `source_url`: the Reddit thread URL
+### `low`
 
-The current prototype dataset contains 100 labeled examples. The assignment target is 200 examples, so the next version should expand the dataset before treating the model results as final.
+The argument is ambiguous, lacks necessary context, or exposes a weakness in the taxonomy. Explain the problem in `notes`.
 
-Current prototype label distribution:
+Confidence is not a challenge label. A low-confidence item should still receive the most defensible classification.
 
-```text
-evidence_scope_challenge: 30
-practical_consequence: 26
-definition_challenge: 24
-causal_reframe: 20
-total: 100
-```
+## Common distinctions
 
-No single label accounts for more than 70% of the dataset. The largest class is `evidence_scope_challenge`, with 30 out of 100 examples, or 30% of the dataset.
+### Definition versus normative premise
 
-For the final 200-example version, I would collect additional examples with special attention to `causal_reframe`, because it is currently the smallest class. I would also avoid over-collecting easy `definition_challenge` examples, since many r/changemyview threads naturally produce comments about wording and categories.
+Ask whether the disagreement concerns what something means or whether it is good, fair, or justified.
 
-## Evaluation Metrics
+Whether an action counts as theft is definitional. Whether theft can be justified is normative.
 
-I will evaluate the model using overall accuracy, per-class precision, per-class recall, per-class F1 score, and a confusion matrix.
+### Evidence versus inference
 
-Accuracy gives a general sense of performance, but it is not enough by itself because the dataset has four labels and the model could get decent accuracy while ignoring one class. Per-class F1 is more useful because it shows whether the model is learning each argumentative move individually. This matters because the labels are subtle and overlapping. A model that only learns `practical_consequence` or only learns `definition_challenge` would not be useful even if its overall accuracy looked acceptable.
+Ask whether the problem concerns the truth or adequacy of the support, or the movement from that support to the conclusion.
 
-The confusion matrix is important because this task depends on subtle boundaries between labels. I expect the hardest confusions to be:
+Weak statistics create an evidence problem. A conclusion that would not follow even if those statistics were correct creates an inference problem.
 
-- `causal_reframe` vs. `practical_consequence`
-- `definition_challenge` vs. `evidence_scope_challenge`
-- `evidence_scope_challenge` vs. `causal_reframe`
+### Causal reframe versus practical consequence
 
-I will also compare the fine-tuned model against a zero-shot Groq baseline on the same test set. This makes the fine-tuned model’s performance meaningful because it shows whether training on my labeled examples improved over a general-purpose model.
+A causal reframe explains why an existing condition occurred.
 
-## Definition of Good Enough Performance
+A practical consequence predicts or examines what would happen if a proposal, rule, or belief were acted upon.
 
-A good enough version of TakeMeter would reach at least 70% overall accuracy and avoid class collapse, meaning no class should have an F1 score near 0. The model should also beat the zero-shot baseline on the same test set.
+### Normative premise versus practical consequence
 
-More importantly, the model should make interpretable mistakes. If it confuses `causal_reframe` with `practical_consequence`, that is understandable because both can discuss real-world conditions. If it confuses `definition_challenge` with `evidence_scope_challenge`, that is also understandable because both can challenge OP’s framing. But if it predicts nearly every example as one label, then it has not learned the intended taxonomy.
+“This is unfair” is normative argument.
 
-For public deployment, I would want a larger dataset of at least 200 examples and more stable performance across all four labels.
+Whereas “This will create a shortage” is a practical argument.
 
-## AI Tool Plan
+A counterargument may make both claims.
 
-I used AI for failure-pattern analysis and CSV cleanup. I used it to check for blank rows, repeated headers, invalid labels, and inconsistent column names. I also used it to interpret the baseline and fine-tuned model results, especially the fine-tuned model’s collapse toward `practical_consequence`.
+## Annotation procedure
 
+For each row:
+
+1. Read the viewpoint title and text.
+2. Read the initial counterargument once without labeling.
+3. Identify which components of the viewpoint it challenges.
+4. Mark every applicable challenge label.
+5. Mark all remaining labels `0`.
+6. Record confidence.
+7. Add notes when required.
+
+Do not:
+
+- Classify from keywords alone.
+- Judge whether the counterargument is correct.
+- Label politeness, hostility, eloquence, or emotional intensity.
+- Reward an argument because it seems persuasive.
+- Search for its outcome.
+- Discuss ambiguous items with another annotator before both independent annotations are complete.
+
+## Pilot protocol
+
+The pilot contains 200 arguments from 100 matched pairs.
+
+A second annotator should independently label at least 100 items. Preserve both sets of raw annotations before discussing disagreements.
+
+The pilot will measure:
+
+- Per-label frequency.
+- Percent agreement.
+- Per-label Cohen’s kappa.
+- Common label combinations and confusions.
+- Taxonomy coverage.
+- Frequency of low-confidence decisions.
+
+If a category is extremely rare or cannot be applied consistently, revise it before creating the final training dataset.
+
+## Research lineage
+
+This taxonomy is informed by:
+
+- Tan et al. (2016), [Winning Arguments](https://arxiv.org/abs/1602.01103)
+- Hidey et al. (2017), [Analyzing the Semantic Types of Claims and Premises](https://aclanthology.org/W17-5102/)
+- Chakrabarty et al. (2019), [AMPERSAND](https://aclanthology.org/D19-1291/)
+- Morio et al. (2019), [Revealing and Predicting Online Persuasion Strategy](https://aclanthology.org/D19-1653/)
