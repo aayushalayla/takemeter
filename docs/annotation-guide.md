@@ -25,7 +25,6 @@ For `confidence`,
 - `low` - When confidence is low, notes are required to explain the difficulty of classification.
 
 # Core Labels
-
 `definition_challenge`
 The counterargument disputes how a term, category, concept, or distinction has been defined or applied in reasoning.
 
@@ -163,21 +162,75 @@ This includes:
 
 When `no_substantive_challenge` is `1`, every other challenge label must be `0`.
 
+## Primary Challenge
+
+After marking every applicable challenge, choose one as
+`primary_challenge`.
+
+The primary challenge is the main mechanism by which the counterargument
+attempts to change the stated view. This challenge should be the one that can be marked with the highest confidence. It must be one of the challenge labels
+marked `1`.
+
+Choose the primary challenge after assigning all applicable labels. If only
+one label is selected, that the label is automatically considered primary. If
+`no_substantive_challenge` is selected, it must be both the only label and
+the primary label. No other secondary label can be chosen.
+
+## Multi-Label Rule
+
+Mark every challenge that is explicit and independently important to the counterargument.
+
+Do not assign a secondary label merely because it is implied by the primary challenge, describes the same sentence from another angle, or concerns the same general topic. The annotator should be able to identify a distinct clause or line of reasoning supporting each selected label.
+
+There is no fixed maximum number of labels. However, any item receiving three or more labels should be reviewed to confirm that every label represents a separate argumentative move.
+
+## Boundary Rules
+
+### Definition versus Evidence Scope
+
+Use `definition_challenge` when the meaning, boundary, or application of a concept is disputed.
+
+Use `evidence_scope_challenge` when the meaning is accepted but the factual support, sample, source, accuracy, or generalization is disputed.
+
+Assign both only when the counterargument makes both challenges explicitly and separately.
+
+### Definition versus Inference
+
+Use `definition_challenge` when the reasoning depends on a disputed meaning, distinction, or category.
+
+Use `inference_challenge` when the relevant terms are accepted but the conclusion does not follow from the premises.
+
+Do not add `inference_challenge` merely because correcting a definition would also weaken the conclusion.
+
+### Evidence Scope versus Causal Reframe
+
+Use `evidence_scope_challenge` when the counterargument disputes whether the evidence supports the factual claim.
+
+Use `causal_reframe` when it proposes or defends a materially different explanation for why something happened.
+
+Alternative evidence offered solely to support a different cause does not automatically require both labels.
+
+### Normative Premise versus Practical Consequence
+
+Use `normative_premise_challenge` when the counterargument disputes what should be valued, prioritized, permitted, or considered fair.
+
+Use `practical_consequence` when it accepts or temporarily grants the goal but disputes feasibility, incentives, costs, side effects, or likely results.
+
+Assign both only when the counterargument independently disputes both the value and the implementation.
+
+### Causal Reframe versus Practical Consequence
+
+Use `causal_reframe` primarily for explanations of an existing event, condition, or pattern.
+
+Use `practical_consequence` primarily for predictions about what a proposal, policy, or action would produce.
+
 ## Confidence
 
-### `high`
+Confidence measures certainty about the annotation, not certainty that the counterargument is factually correct.
 
-The challenged component is explicit and the classification is straightforward.
-
-### `medium`
-
-The challenge is identifiable, but another reasonable annotator might select an adjacent category or disagree about a secondary label.
-
-### `low`
-
-The argument is ambiguous, lacks necessary context, or exposes a weakness in the taxonomy. Explain the problem in `notes`.
-
-Confidence is not a challenge label. A low-confidence item should still receive the most defensible classification.
+- `high`: The primary challenge and label boundaries are clear.
+- `medium`: The primary label is defensible, but another interpretation is plausible.
+- `low`: A reliable primary label cannot be chosen without substantial uncertainty. Explain the ambiguity in `notes`.
 
 ## Common distinctions
 

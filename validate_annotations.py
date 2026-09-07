@@ -22,12 +22,15 @@ SPECIAL_LABEL_FIELDS = (
 
 LABEL_FIELDS = CORE_LABEL_FIELDS + SPECIAL_LABEL_FIELDS
 
+PRIMARY_CHALLENGE_FIELD = "primary_challenge"
+
 EXPECTED_COLUMNS = (
     "item_id",
     "view_title",
     "view_text",
     "argument_text",
     *LABEL_FIELDS,
+    PRIMARY_CHALLENGE_FIELD,
     "confidence",
     "notes",
 )
@@ -48,6 +51,7 @@ def build_report(fieldnames, rows, require_complete=True):
     errors = []
     seen_item_ids = set()
     label_counts = Counter()
+    primary_counts = Counter()
     confidence_counts = Counter()
     completed_rows = 0
 
@@ -57,6 +61,7 @@ def build_report(fieldnames, rows, require_complete=True):
         )
 
     for row_number, row in enumerate(rows, start=2):
+        row_error_count = len(errors)
         item_id = (row.get("item_id") or "").strip()
 
         if not item_id:
@@ -84,11 +89,34 @@ def build_report(fieldnames, rows, require_complete=True):
             elif value not in VALID_BINARY_VALUES:
                 labels_are_complete_and_valid = False
                 errors.append(
-                    f"Row {row_number}: {field} has invalid binary value "
-                    f"{value!r}."
+                    f"Row {row_number}: {field} has invalid binary value {value!r}."
                 )
             elif value == "1":
                 label_counts[field] += 1
+
+        selected_labels = [
+            field for field in LABEL_FIELDS if normalized_labels[field] == "1"
+        ]
+
+        if require_complete and labels_are_complete_and_valid and not selected_labels:
+            errors.append(f"Row {row_number}: no challenge label selected.")
+
+        primary = (row.get(PRIMARY_CHALLENGE_FIELD) or "").strip()
+        primary_is_valid = primary in LABEL_FIELDS
+        primary_is_selected = primary_is_valid and normalized_labels.get(primary) == "1"
+
+        if not primary:
+            if require_complete:
+                errors.append(f"Row {row_number}: missing primary_challenge.")
+        elif not primary_is_valid:
+            errors.append(f"Row {row_number}: invalid primary_challenge {primary!r}.")
+        elif not primary_is_selected:
+            errors.append(
+                f"Row {row_number}: primary_challenge {primary!r} "
+                "must also be marked 1."
+            )
+        else:
+            primary_counts[primary] += 1
 
         confidence = (row.get("confidence") or "").strip().lower()
         notes = (row.get("notes") or "").strip()
@@ -98,9 +126,7 @@ def build_report(fieldnames, rows, require_complete=True):
             if require_complete:
                 errors.append(f"Row {row_number}: missing confidence.")
         elif not confidence_is_valid:
-            errors.append(
-                f"Row {row_number}: invalid confidence {confidence!r}."
-            )
+            errors.append(f"Row {row_number}: invalid confidence {confidence!r}.")
         else:
             confidence_counts[confidence] += 1
 
@@ -116,47 +142,41 @@ def build_report(fieldnames, rows, require_complete=True):
                     f"with {conflicting}."
                 )
 
+            if primary and primary != "no_substantive_challenge":
+                errors.append(
+                    f"Row {row_number}: no_substantive_challenge must "
+                    "be the primary challenge when selected."
+                )
+
         if normalized_labels["other_challenge"] == "1" and not notes:
-            errors.append(
-                f"Row {row_number}: other_challenge requires notes."
-            )
+            errors.append(f"Row {row_number}: other_challenge requires notes.")
 
         if confidence == "low" and not notes:
-            errors.append(
-                f"Row {row_number}: low confidence requires notes."
-            )
+            errors.append(f"Row {row_number}: low confidence requires notes.")
 
         if (
-            require_complete
-            and labels_are_complete_and_valid
-            and not any(
-                normalized_labels[field] == "1"
-                for field in LABEL_FIELDS
-            )
+            labels_are_complete_and_valid
+            and selected_labels
+            and primary_is_selected
+            and confidence_is_valid
+            and len(errors) == row_error_count
         ):
-            errors.append(f"Row {row_number}: no challenge label selected.")
-
-        if labels_are_complete_and_valid and confidence_is_valid:
             completed_rows += 1
 
     return {
         "row_count": len(rows),
         "completed_rows": completed_rows,
-        "label_counts": {
-            field: label_counts[field] for field in LABEL_FIELDS
-        },
+        "label_counts": {field: label_counts[field] for field in LABEL_FIELDS},
+        "primary_counts": {field: primary_counts[field] for field in LABEL_FIELDS},
         "confidence_counts": {
-            value: confidence_counts[value]
-            for value in ("high", "medium", "low")
+            value: confidence_counts[value] for value in ("high", "medium", "low")
         },
         "errors": errors,
     }
 
 
 def parse_args():
-    parser = argparse.ArgumentParser(
-        description="Validate a TakeMeter annotation CSV."
-    )
+    parser = argparse.ArgumentParser(description="Validate a TakeMeter annotation CSV.")
     parser.add_argument(
         "path",
         nargs="?",

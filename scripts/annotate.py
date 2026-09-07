@@ -32,11 +32,17 @@ CONFIDENCE_SHORTCUTS = {
 
 def annotation_is_complete(row):
     labels_complete = all(
-        (row.get(label) or "").strip() in {"0", "1"}
-        for label in LABEL_FIELDS
+        (row.get(label) or "").strip() in {"0", "1"} for label in LABEL_FIELDS
     )
     confidence = (row.get("confidence") or "").strip().lower()
-    return labels_complete and confidence in VALID_CONFIDENCE_VALUES
+    primary = (row.get("primary_challenge") or "").strip()
+
+    return (
+        labels_complete
+        and confidence in VALID_CONFIDENCE_VALUES
+        and primary in LABEL_FIELDS
+        and (row.get(primary) or "").strip() == "1"
+    )
 
 
 def parse_selection(value):
@@ -64,6 +70,24 @@ def parse_selection(value):
     return tuple(selections)
 
 
+def parse_primary_selection(value, selected_labels):
+    token = value.strip()
+
+    if not token.isdigit():
+        raise ValueError("Use one label number.")
+
+    index = int(token) - 1
+    if not 0 <= index < len(LABEL_FIELDS):
+        raise ValueError(f"Label number {token} is out of range.")
+
+    primary = LABEL_FIELDS[index]
+
+    if primary not in selected_labels:
+        raise ValueError("The primary challenge must be one of the selected labels.")
+
+    return primary
+
+
 def normalize_confidence(value):
     normalized = value.strip().lower()
     normalized = CONFIDENCE_SHORTCUTS.get(normalized, normalized)
@@ -74,7 +98,13 @@ def normalize_confidence(value):
     return normalized
 
 
-def apply_annotation(row, selected_labels, confidence, notes):
+def apply_annotation(
+    row,
+    selected_labels,
+    primary_challenge,
+    confidence,
+    notes,
+):
     selected = set(selected_labels)
     unknown = selected.difference(LABEL_FIELDS)
 
@@ -84,6 +114,8 @@ def apply_annotation(row, selected_labels, confidence, notes):
         raise ValueError("Select at least one label.")
     if "no_substantive_challenge" in selected and len(selected) > 1:
         raise ValueError("No substantive challenge must be selected alone.")
+    if primary_challenge not in selected:
+        raise ValueError("Primary challenge must be one of the selected labels.")
 
     confidence = normalize_confidence(confidence)
     notes = notes.strip()
@@ -94,9 +126,11 @@ def apply_annotation(row, selected_labels, confidence, notes):
         raise ValueError("Low confidence requires a note.")
 
     annotated = row.copy()
+
     for label in LABEL_FIELDS:
         annotated[label] = "1" if label in selected else "0"
 
+    annotated["primary_challenge"] = primary_challenge
     annotated["confidence"] = confidence
     annotated["notes"] = notes
     return annotated
@@ -144,6 +178,21 @@ def collect_annotation():
         except ValueError as error:
             print(f"Invalid selection: {error}")
 
+    if len(selected_labels) == 1:
+        primary_challenge = selected_labels[0]
+        print(f"Primary challenge: {primary_challenge}")
+    else:
+        while True:
+            raw_primary = input("Primary challenge (one selected label number): ")
+            try:
+                primary_challenge = parse_primary_selection(
+                    raw_primary,
+                    selected_labels,
+                )
+                break
+            except ValueError as error:
+                print(f"Invalid primary challenge: {error}")
+
     while True:
         raw_confidence = input("Confidence (h/m/l): ")
         try:
@@ -152,16 +201,23 @@ def collect_annotation():
         except ValueError as error:
             print(f"Invalid confidence: {error}")
 
-    notes = input("Notes (required for other or low confidence): ")
+    while True:
+        notes = input("Notes (required for other or low confidence): ").strip()
 
-    if "other_challenge" in selected_labels and not notes.strip():
-        print("Invalid annotation: Other challenge requires a note.")
-        return collect_annotation()
-    if confidence == "low" and not notes.strip():
-        print("Invalid annotation: Low confidence requires a note.")
-        return collect_annotation()
+        if "other_challenge" in selected_labels and not notes:
+            print("Other challenge requires a note.")
+            continue
+        if confidence == "low" and not notes:
+            print("Low confidence requires a note.")
+            continue
+        break
 
-    return selected_labels, confidence, notes
+    return (
+        selected_labels,
+        primary_challenge,
+        confidence,
+        notes,
+    )
 
 
 def parse_args():
@@ -182,14 +238,10 @@ def main():
     fieldnames, rows = load_annotations(args.path)
 
     if fieldnames != EXPECTED_COLUMNS:
-        raise ValueError(
-            f"Expected columns {EXPECTED_COLUMNS}, found {fieldnames}."
-        )
+        raise ValueError(f"Expected columns {EXPECTED_COLUMNS}, found {fieldnames}.")
 
     incomplete_indices = [
-        index
-        for index, row in enumerate(rows)
-        if not annotation_is_complete(row)
+        index for index, row in enumerate(rows) if not annotation_is_complete(row)
     ]
     completed = len(rows) - len(incomplete_indices)
 
@@ -206,12 +258,18 @@ def main():
         if result == "s":
             continue
 
-        selected_labels, confidence, notes = result
+        (
+            selected_labels,
+            primary_challenge,
+            confidence,
+            notes,
+        ) = result
 
         try:
             rows[row_index] = apply_annotation(
                 rows[row_index],
                 selected_labels,
+                primary_challenge,
                 confidence,
                 notes,
             )
