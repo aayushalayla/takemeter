@@ -1,62 +1,120 @@
 # TakeMeter
 
-[![CI](https://github.com/aayushalayla/takemeter/actions/workflows/ci.yml/badge.svg)](https://github.com/aayushalayla/takemeter/actions/workflows/ci.yml)
+TakeMeter studies the argumentative moves people use when challenging a viewpoint on r/ChangeMyView. The project began as a small text classifier, failed in an informative way, and developed into a blinded annotation and matched-pair research pipeline.
 
-TakeMeter is an NLP experiment that classifies the main argumentative move in public r/changemyview comments. Rather than predicting topic, sentiment, or persuasiveness, it asks what kind of challenge a commenter is making.
+The current pilot asks whether different challenge types distinguish arguments that received a delta from semantically similar arguments that did not.
 
-The experiment produced a useful negative result: a zero-shot LLM baseline reached 53.3% accuracy, while a fine-tuned DistilBERT model reached 26.7% and collapsed toward one label.
+## Project arc
 
-## Labels
+### 1. Classification prototype
 
-| Label | Meaning |
+The original version used 100 manually labeled comments and four argument categories.
+
+A zero-shot LLM baseline reached 53.3% accuracy. A fine-tuned DistilBERT model reached 26.7% and predicted one category for 13 of 15 test examples.
+
+The experiment exposed two problems:
+
+- Seventy training examples were insufficient for stable fine-tuning.
+- The four-category taxonomy compressed several distinct argumentative moves.
+
+The original evaluation remains available in [the classifier results](docs/results.md). It is retained as project history rather than presented as a successful model.
+
+### 2. Matched-pair pilot
+
+The redesigned pilot uses the Webis-CMV-20 matched-pair corpus. From 10,303 available pairs, TakeMeter sampled 100 discussions containing:
+
+- one argument associated with a delta;
+- one semantically matched argument without a delta;
+- the shared viewpoint being challenged.
+
+This produced 200 blinded annotation items. Each argument received every applicable challenge label and one required `primary_challenge`.
+
+Annotation outcomes were stored separately and joined only after all items were complete.
+
+### 3. Responsiveness-study redesign
+
+The pilot did not identify a statistically reliable type-level association after correcting for multiple comparisons. Rather than searching the same taxonomy for a more flattering result, the next study changes the question.
+
+The planned study asks:
+
+> Among matched counterarguments with access to the same explicitly pre-empted objections, are replies that substantively engage those objections more likely to receive a delta than replies that ignore or merely acknowledge them?
+
+This redesign treats the null result as evidence about what the original taxonomy failed to measure.
+
+## Argument taxonomy
+
+| Label | Question being challenged |
 |---|---|
-| `definition_challenge` | Corrects a definition, category, or distinction |
-| `evidence_scope_challenge` | Challenges insufficient, narrow, or overgeneralized evidence |
-| `causal_reframe` | Offers a different explanation for the same phenomenon |
-| `practical_consequence` | Identifies implementation problems, incentives, or side effects |
+| `definition_challenge` | Has a term, category, or distinction been defined incorrectly? |
+| `evidence_scope_challenge` | Is the evidence inaccurate, unrepresentative, or overgeneralized? |
+| `causal_reframe` | Is there a different explanation for the observed outcome? |
+| `practical_consequence` | Would the proposal create feasibility problems, incentives, or side effects? |
+| `normative_premise_challenge` | Is the underlying moral judgment or priority mistaken? |
+| `inference_challenge` | Does the conclusion fail to follow from the premises? |
+| `other_challenge` | Is another substantive mechanism present? |
+| `no_substantive_challenge` | Does the reply fail to challenge the stated view? |
 
-## Dataset
+The complete decision rules and boundary cases are documented in the [annotation guide](docs/annotation-guide.md).
 
-The dataset contains 100 manually reviewed, top-level comments from public r/changemyview threads.
+## Pilot results
 
-| Label | Examples |
-|---|---:|
-| `definition_challenge` | 24 |
-| `evidence_scope_challenge` | 30 |
-| `causal_reframe` | 20 |
-| `practical_consequence` | 26 |
+No primary or secondary challenge label remained statistically significant after Holm correction.
 
-Each row contains the comment text, assigned label, annotation notes, thread title, and source URL. Usernames were not collected.
+Two exploratory patterns are worth testing in new data:
 
-## Experiment
+- Evidence-scope challenges appeared in 36% of successful arguments and 27% of unsuccessful arguments. The matched odds ratio was 1.78, but the interval included no difference.
+- Normative-premise challenges were primary in 6% of successful arguments and 15% of unsuccessful arguments. The raw result was notable, but it did not survive correction. The pattern may reflect how an argument leads rather than whether a values-based objection appears anywhere within it.
 
-The dataset was divided into 70% training, 15% validation, and 15% testing.
+These are replication hypotheses, not confirmed persuasive strategies.
 
-Two approaches were compared on the same 15-example test set:
+Read the complete methods, effect estimates, confidence intervals, and limitations in the [pilot report](docs/pilot.md). Machine-readable aggregate results are available in [`results/pilot-analysis.json`](results/pilot-analysis.json).
 
-| Model | Accuracy |
-|---|---:|
-| Zero-shot Groq baseline | 53.3% |
-| Fine-tuned DistilBERT | 26.7% |
+## What the pilot established
 
-The fine-tuned model predicted `practical_consequence` for 13 of 15 examples. It therefore failed to learn the intended distinctions between argumentative moves.
+The pilot’s strongest results were methodological:
 
-## What failed
+- Positional sample identifiers were replaced with deterministic source-derived hashes.
+- Annotation and outcome identifiers are validated before every join.
+- The annotation interface requires a primary label in addition to secondary labels.
+- Comments written by the original poster are excluded from the counterargument sample.
+- Explicit outcome leakage is screened before annotation.
+- Exact paired tests replace comparisons that incorrectly treat matched arguments as independent.
+- Holm correction prevents eight exploratory labels from becoming eight opportunities for a false positive.
 
-Three factors likely contributed:
+The mistakes that prompted these changes are documented in [data quality and failure analysis](docs/data-quality.md).
 
-- The 70-example training set was too small for stable fine-tuning.
-- `warmup_steps=50` consumed too much of the short training schedule.
-- Several labels require subtle semantic distinctions, particularly causal explanations versus predicted consequences.
+## Analysis
 
-The result is more useful as evidence about experimental design than as a successful classifier. Fine-tuning did not automatically outperform a general model simply because it used task-specific examples.
+For every binary label, TakeMeter calculates:
 
-See [the results report](docs/results.md) for the confusion matrix and class-level analysis.
+- prevalence among successful and unsuccessful arguments;
+- within-pair prevalence difference;
+- paired bootstrap confidence interval;
+- discordant-pair counts;
+- continuity-corrected matched odds ratio;
+- exact McNemar p-value;
+- Holm-adjusted p-value.
 
-## Validate the dataset
+Primary-label and multi-label comparisons are treated as separate families. All analyses remain exploratory because the pilot was not formally preregistered.
 
-TakeMeter includes a standard-library validation script:
+## Repository structure
 
-```bash
-python3 validate_dataset.py
-python3 -m unittest discover -s tests -v
+```text
+.
+├── docs/
+│   ├── annotation-guide.md
+│   ├── data-quality.md
+│   ├── pilot.md
+│   └── results.md
+├── results/
+│   └── pilot-analysis.json
+├── scripts/
+│   ├── analyze_outcomes.py
+│   ├── annotate.py
+│   └── build_annotation_sample.py
+├── tests/
+│   ├── test_analyze_outcomes.py
+│   ├── test_annotate.py
+│   └── test_validate_annotations.py
+├── validate_annotations.py
+└── README.md
