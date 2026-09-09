@@ -25,8 +25,15 @@ For `confidence`,
 - `low` - When confidence is low, notes are required to explain the difficulty of classification.
 
 # Core Labels
-`definition_challenge`
-The counterargument disputes how a term, category, concept, or distinction has been defined or applied in reasoning.
+- `definition_challenge`
+- `evidence_scope_challenge`
+- `causal_reframe`
+- `practical_consequence`
+- `normative_premise_challenge`
+- `inference_challenge`
+
+### `definition_challenge`
+The counterargument disputes how a term, category, concept, or distinction has been defined and/or applied in reasoning.
 
 This label should be used when the argument:
 - offers a competing definition
@@ -34,12 +41,12 @@ This label should be used when the argument:
 - claims that two things have been incorrectly grouped together
 -  draws a distinction that changes the original claim
 
-This label should not be used just because the counterargument uses different words. There must be something different about the meaning of the term/concept.
+This label should not be used just because the counterargument uses different words. There must be something different about the meaning of the term/concept that changes the reasoning of the original view.
 
 Example:
     View: Public criticism is censorship.
     Counterargument: Censorship involves suppressing someone’s ability to speak; criticism responds to speech without preventing it.
-    Reasoning: The counterargument creates a distinction between  "criticism" and "censorship" in order to dispute the original view.
+    Reasoning: The counterargument creates a distinction between "criticism" and "censorship" in order to dispute the original view. Censorship is a narrower concept that requires "supression" whereas criticism does not impede on another party's participation in speech.
 
 ### `evidence_scope_challenge`
 The counterargument disputes the accuracy, representativeness, quality, or scope of the evidence supporting the view.
@@ -48,8 +55,9 @@ This label should be used when the argument:
 - corrects a factual claim.
 - requests evidence for an empirical assertion.
 - challenges the reliability of a source.
-- provides relevant counterevidence.
-- argues that the view generalizes beyond the claim the evidence supports.
+- provides relevant counterevidence that shows the limits/exceptions of given evidence.
+- argues that the view generalizes beyond the claim the evidence supports
+(does this conclusion must follow the premises? is it merely probable? )
 
 When category dispute includes the presentation of new or dispute of old evidence, it should be labeled as `evidence_scope_challenge`.
 
@@ -105,7 +113,7 @@ Use this label when the argument:
 
 - Rejects the moral principle underlying the view.
 - Disputes which rights or values should take priority.
-- Challenges a claim about fairness, duty, harm, or desert.
+- Challenges a claim about normative concepts like: fairness, duty, or harm.
 - Exposes an unstated value judgment necessary for the conclusion.
 
 Do not use it for practical objections that accept the goal but dispute whether the proposal will work.
@@ -114,9 +122,9 @@ Example:
 
 View: Universities should prioritize applicants whose families donate because those families contribute more.
 Counterargument: Greater ability to pay does not create a greater entitlement to education.
-Reasoning: Reframes the accepted moral judgement.
+Reasoning: Reframes education as a good whose access should not be measured monetarily.
 
-`inference_challenge`
+### `inference_challenge`
 
 The counterargument claims that the conclusion does not follow from the premises, even if those premises are accepted temporarily.
 
@@ -142,11 +150,9 @@ Reasoning: Exposes the inconsistent conclusion emerging from the lack of a premi
 
 Use `1` when the counterargument makes a substantive challenge whose central target is not captured by the six core labels.
 
-This may include attacks on personal motivation or identity that do not amount to an evidence-source objection.
+This may include attacks on personal motivation or identity (ad hominem) that do not amount to an evidence-source objection.
 
-`other_challenge` may coexist with a core label when the comment contains separate covered and uncovered challenges. Explain the uncovered challenge in `notes`.
-
-Do not select this label merely because classification is difficult.
+`other_challenge` may coexist with a core label when the comment contains separate covered and uncovered challenges. Explain the uncovered challenge and how it is distinct from the other categories in `notes`.
 
 ### `no_substantive_challenge`
 
@@ -158,7 +164,6 @@ This includes:
 - Acknowledgment without an argument.
 - An unrelated anecdote.
 - A clarification request that does not challenge an assumption.
-- Text too incomplete to contain an identifiable challenge.
 
 When `no_substantive_challenge` is `1`, every other challenge label must be `0`.
 
@@ -168,7 +173,7 @@ After marking every applicable challenge, choose one as
 `primary_challenge`.
 
 The primary challenge is the main mechanism by which the counterargument
-attempts to change the stated view. This challenge should be the one that can be marked with the highest confidence. It must be one of the challenge labels
+attempts to change the stated view. It must be one of the challenge labels
 marked `1`.
 
 Choose the primary challenge after assigning all applicable labels. If only

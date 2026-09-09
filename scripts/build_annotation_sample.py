@@ -1,5 +1,6 @@
 import bz2
 import csv
+import hashlib
 import html
 import json
 import random
@@ -19,10 +20,21 @@ MAX_VIEW_WORDS = 1200
 MAX_ARGUMENT_WORDS = 800
 
 OUTCOME_LEAK_PATTERN = re.compile(
-    r"\bdelta(?:s)?\b|"
     r"\bchanged\s+my\s+view\b|"
     r"\b(?:my\s+)?view\s+(?:has\s+|had\s+|was\s+|is\s+)?"
     r"(?:been\s+)?changed\b|"
+    r"\b(?:award(?:ed|ing)?|give|gave|given|giving|"
+    r"receive(?:d)?|got|earn(?:ed)?)\s+"
+    r"(?:(?:a|the|one|some|several|a few)\s+)?"
+    r"delta(?:s)?\b|"
+    r"\bthanks?(?:\s+you)?\s+for\s+"
+    r"(?:(?:a|the)\s+)?delta\b|"
+    r"\bdelta(?:s)?\s+(?:was|were|will\s+be|have\s+been)\s+"
+    r"(?:awarded|given|received)\b|"
+    r"\b(?:after|through)\s+(?:reading|seeing)\s+"
+    r"(?:the\s+)?comments\b.{0,250}\b"
+    r"(?:change|changed|revised|accept|concede|"
+    r"recogniz|realis|realiz)\w*\b|"
     r"[∆Δ]",
     re.IGNORECASE,
 )
@@ -55,15 +67,16 @@ def clean_text(value):
 def is_usable(value):
     """Return whether archived text contains usable content."""
     text = clean_text(value)
+
     return bool(text) and text.lower() not in {
         "[deleted]",
         "[removed]",
     }
 
 
-def contains_outcome_leakage(title, view_text):
-    """Detect language that reveals whether the author's view changed."""
-    combined = f"{title} {view_text}"
+def contains_outcome_leakage(*texts):
+    """Detect language that may reveal post-discussion outcomes."""
+    combined = " ".join(texts)
     return bool(OUTCOME_LEAK_PATTERN.search(combined))
 
 
@@ -77,12 +90,44 @@ def exceeds_length_limits(view_text, argument_texts):
     )
 
 
+def stable_identifier(prefix, *source_ids):
+    """Create an order-independent pseudonymous identifier."""
+    material = "\x1f".join(str(value) for value in source_ids)
+    digest = hashlib.sha256(material.encode("utf-8")).hexdigest()[:16]
+
+    return f"{prefix}-{digest}"
+
+
+def is_valid_root_comment(submission, comment):
+    """Check that a comment is an independent top-level challenge."""
+    op_author = clean_text(submission.get("author")).lower()
+    comment_author = clean_text(comment.get("author")).lower()
+
+    # Reject known self-comments, but do not reject deleted
+    # author metadata merely because identity cannot be compared.
+    if (
+        is_usable(op_author)
+        and is_usable(comment_author)
+        and comment_author == op_author
+    ):
+        return False
+
+    return comment.get("level") == 0
+
+
 def load_eligible_pairs():
-    """Load matched argument pairs that satisfy the sampling rules."""
+    """Load matched argument pairs satisfying the sampling rules."""
     eligible = []
 
-    with bz2.open(RAW_PATH, "rt", encoding="utf-8") as source:
-        for source_number, line in enumerate(source, start=1):
+    with bz2.open(
+        RAW_PATH,
+        "rt",
+        encoding="utf-8",
+    ) as source:
+        for source_number, line in enumerate(
+            source,
+            start=1,
+        ):
             record = json.loads(line)
 
             submission = record["submission"]
@@ -92,10 +137,41 @@ def load_eligible_pairs():
             if not successful_path or not unsuccessful_path:
                 continue
 
+            successful_root = successful_path[0]
+            unsuccessful_root = unsuccessful_path[0]
+
+            if successful_root.get("id") == unsuccessful_root.get("id"):
+                continue
+
+            if not is_valid_root_comment(
+                submission,
+                successful_root,
+            ):
+                continue
+
+            if not is_valid_root_comment(
+                submission,
+                unsuccessful_root,
+            ):
+                continue
+
+            submission_id = clean_text(record.get("submission_id"))
+            successful_comment_id = clean_text(successful_root.get("id"))
+            unsuccessful_comment_id = clean_text(unsuccessful_root.get("id"))
+
+            identifiers = (
+                submission_id,
+                successful_comment_id,
+                unsuccessful_comment_id,
+            )
+
+            if not all(is_usable(identifier) for identifier in identifiers):
+                continue
+
             title = clean_text(submission.get("title"))
             view_text = clean_text(submission.get("selftext"))
-            successful_text = clean_text(successful_path[0].get("body"))
-            unsuccessful_text = clean_text(unsuccessful_path[0].get("body"))
+            successful_text = clean_text(successful_root.get("body"))
+            unsuccessful_text = clean_text(unsuccessful_root.get("body"))
 
             required_texts = (
                 title,
@@ -107,19 +183,22 @@ def load_eligible_pairs():
             if not all(is_usable(text) for text in required_texts):
                 continue
 
-            if contains_outcome_leakage(title, view_text):
+            if contains_outcome_leakage(*required_texts):
                 continue
 
             if exceeds_length_limits(
                 view_text,
-                (successful_text, unsuccessful_text),
+                (
+                    successful_text,
+                    unsuccessful_text,
+                ),
             ):
                 continue
 
             eligible.append(
                 {
                     "source_number": source_number,
-                    "submission_id": record["submission_id"],
+                    "submission_id": submission_id,
                     "similarity": record["comments_similarity"],
                     "view_title": title,
                     "view_text": view_text,
@@ -127,20 +206,16 @@ def load_eligible_pairs():
                         {
                             "outcome": "successful",
                             "text": successful_text,
-                            "comment_id": successful_path[0]["id"],
+                            "comment_id": (successful_comment_id),
                             "path_length": len(successful_path),
-                            "root_received_delta": bool(
-                                successful_path[0].get("delta")
-                            ),
+                            "root_received_delta": bool(successful_root.get("delta")),
                         },
                         {
                             "outcome": "unsuccessful",
                             "text": unsuccessful_text,
-                            "comment_id": unsuccessful_path[0]["id"],
+                            "comment_id": (unsuccessful_comment_id),
                             "path_length": len(unsuccessful_path),
-                            "root_received_delta": bool(
-                                unsuccessful_path[0].get("delta")
-                            ),
+                            "root_received_delta": bool(unsuccessful_root.get("delta")),
                         },
                     ],
                 }
@@ -150,8 +225,11 @@ def load_eligible_pairs():
 
 
 def write_csv(path, fieldnames, rows):
-    """Write rows to a CSV file, creating its directory if necessary."""
-    path.parent.mkdir(parents=True, exist_ok=True)
+    """Write rows to CSV, creating the directory when needed."""
+    path.parent.mkdir(
+        parents=True,
+        exist_ok=True,
+    )
 
     with path.open(
         "w",
@@ -166,7 +244,11 @@ def write_csv(path, fieldnames, rows):
         writer.writerows(rows)
 
 
-def build_annotation_row(item_id, pair, argument):
+def build_annotation_row(
+    item_id,
+    pair,
+    argument,
+):
     """Create a blinded row for human annotation."""
     return {
         "item_id": item_id,
@@ -180,8 +262,13 @@ def build_annotation_row(item_id, pair, argument):
     }
 
 
-def build_outcome_row(item_id, pair_code, pair, argument):
-    """Create the private outcome record corresponding to an item."""
+def build_outcome_row(
+    item_id,
+    pair_code,
+    pair,
+    argument,
+):
+    """Create the private outcome record for an item."""
     return {
         "item_id": item_id,
         "pair_code": pair_code,
@@ -203,22 +290,30 @@ def main():
             f"Requested {SAMPLE_SIZE} pairs, but only {len(eligible)} are eligible."
         )
 
-    selected = randomizer.sample(eligible, SAMPLE_SIZE)
+    selected = randomizer.sample(
+        eligible,
+        SAMPLE_SIZE,
+    )
     selected.sort(key=lambda pair: pair["source_number"])
 
     annotation_rows = []
     outcome_rows = []
 
-    for pair_number, pair in enumerate(selected, start=1):
-        pair_code = f"P{pair_number:03d}"
+    for pair in selected:
+        pair_code = stable_identifier(
+            "PAIR",
+            pair["submission_id"],
+        )
+
         arguments = list(pair["arguments"])
         randomizer.shuffle(arguments)
 
-        for argument_number, argument in enumerate(
-            arguments,
-            start=1,
-        ):
-            item_id = f"TM{pair_number:03d}-{argument_number}"
+        for argument in arguments:
+            item_id = stable_identifier(
+                "TM",
+                pair["submission_id"],
+                argument["comment_id"],
+            )
 
             annotation_rows.append(
                 build_annotation_row(
@@ -236,9 +331,16 @@ def main():
                 )
             )
 
-    # Prevent successful and unsuccessful arguments from appearing
-    # in a predictable order during annotation.
     randomizer.shuffle(annotation_rows)
+
+    annotation_item_ids = [row["item_id"] for row in annotation_rows]
+    outcome_item_ids = [row["item_id"] for row in outcome_rows]
+
+    if len(set(annotation_item_ids)) != len(annotation_item_ids):
+        raise ValueError("Stable annotation item-ID collision detected.")
+
+    if set(annotation_item_ids) != set(outcome_item_ids):
+        raise ValueError("Annotation and outcome identifiers do not match.")
 
     annotation_fields = (
         "item_id",

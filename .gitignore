@@ -7,3 +7,6 @@ __pycache__/
 # Locally downloaded research data
 data/raw/
 data/processed/
+
+# Private annotation data
+data/frozen/
