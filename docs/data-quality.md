@@ -38,7 +38,7 @@ The final repair removed one invalid pair, inserted one replacement pair, and pr
 
 An early repair treated parent-identifier mismatches and root-level delta flags as proof that a pair was invalid. That interpretation flagged 65 of the 100 selected pairs and preserved only 70 annotations.
 
-A read-only audit showed that most flags reflected incorrect assumptions about how the archive represented comment paths, not genuine data defects. The original files were restored from backup, and the repair criteria were narrowed to conditions supported by the displayed text and author roles.
+A read-only audit showed that most flags reflected incorrect assumptions about how the archive represented comment paths.  The original files were restored from backup, and the repair criteria were narrowed to conditions supported by the displayed text and author roles.
 
 ## Failure 4: outcome language can leak into displayed text
 
@@ -46,7 +46,7 @@ Some submissions or comments explicitly mention deltas, a changed view, or discu
 The sampler now screens displayed text for explicit outcome language. Generic references to edits or comments are not automatically excluded because an early broad filter produced excessive false positives.
 
 
-## Failure 5: surfaceбель stance can be misleading
+## Failure 5: surface stance can be misleading
 
 A reply may appear oppositional while actually agreeing, summarizing, or using a double negative. These cases cannot be resolved reliably through isolated keywords or sentiment polarity.
 
