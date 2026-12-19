@@ -1,5 +1,22 @@
 # TakeMeter
 
+This project explores what makes an argument persuasive, using discussions from Reddit's r/ChangeMyView, a forum where opinions that dissent from the original poster are rewarded with deltas if they succeed in swaying the original poster's view. The project began with an attempt to classify arguments based on how they challenge a viewpoint. I wanted to see whether certain kinds of objections were more effective at changing someone's view. 
+In classifying responses, I found that the original taxonomy distinguished between types of objections without accounting for whether those objections engaged with OP's anticipated reasons for dismissing them. 
+
+For example, if an OP posts: 
+"I support universal basic income. I know people argue that it would discourage employment, but I think most people find a sense of purpose in their work." 
+
+Possible replies may include: 
+
+A: "UBI may discourage people from working because they don't need to work to maintain the necessities of living." 
+B: "Even if people find purpose through working, it doesn't necessitate that they would continue to work in socially necessary jobs that they regard as unpleasant." 
+
+Both replies challenge the practical consequence of UBI; under the first iteration of this project, replies A and B would fall under the same taxonomy. However, in that reply, B is specifically arguing against the anticipated dismissal of OP's view. 
+
+This led to a narrower question of whether arguments are more likely to change someone's mind if they engage with the reasoning behind the person's position rather than a broader counterargument. 
+
+
+
 ## Findings at a glance
 
 | Stage                       | Result                                                                                                           |
